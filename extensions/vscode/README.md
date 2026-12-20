@@ -42,15 +42,15 @@ Choose **Source** to return to the normal VS Code text editor. Save writes back 
 
 ## Install on another computer
 
-Download [MD Visual Editor 0.1.4](https://github.com/affisto/tpreview/releases/download/extension-v0.1.4/tpreview-markdown-0.1.4.vsix), then choose **Extensions → … → Install from VSIX…** in VS Code. Select the downloaded file. VS Code 1.96 or later is required; Node.js and Rust are not needed to install or use the package.
+Download [MD Visual Editor 0.1.5](https://github.com/affisto/tpreview/releases/download/extension-v0.1.5/tpreview-markdown-0.1.5.vsix), then choose **Extensions → … → Install from VSIX…** in VS Code. Select the downloaded file. VS Code 1.96 or later is required; Node.js and Rust are not needed to install or use the package.
 
 Or, from the folder containing the download:
 
 ```sh
-code --install-extension tpreview-markdown-0.1.4.vsix
+code --install-extension tpreview-markdown-0.1.5.vsix
 ```
 
-See the [release page](https://github.com/affisto/tpreview/releases/tag/extension-v0.1.4) for the checksum and release notes. For manual installations, install a newer VSIX to update the extension.
+See the [release page](https://github.com/affisto/tpreview/releases/tag/extension-v0.1.5) for the checksum and release notes. For manual installations, install a newer VSIX to update the extension.
 
 ## Build locally
 
@@ -60,7 +60,7 @@ Requires Node.js 22 for development and VS Code 1.96 or later to run.
 cd extensions/vscode
 npm ci
 npm run package
-code --install-extension ../../dist/tpreview-markdown-0.1.4.vsix
+code --install-extension ../../dist/tpreview-markdown-0.1.5.vsix
 ```
 
 The build writes the VSIX and its SHA-256 checksum to the repository's `dist` directory.
@@ -80,7 +80,7 @@ Open a Markdown file and run **MD Visual Editor: Open Visual Markdown Editor** f
 - Edit YAML frontmatter directly above the body in the bundled YAML editor, with syntax highlighting, line numbers, two-space Tab indentation and inline diagnostics. **Save** and **Undo/Redo** work for both metadata and body edits. Comments, delimiters, BOM, line endings and unrelated body text are preserved. **Add YAML frontmatter** creates a metadata block for a document without one.
 - The YAML editor contains the fields only; opening/closing delimiters are managed automatically. Syntax errors are shown while you type and can be saved as text; delimiter lines stay in a recoverable draft until corrected. TOML remains readable, with **Open metadata source** available for editing.
 
-### Find and replace (source builds)
+### Find and replace
 
 Use **Find** or **⌘ F / Ctrl F**. Select text first to use it as the query. **Enter** and **Shift Enter** move between matches and wrap at either end. Turn on **Aa** to match case. **Esc** returns to the current match in the editor.
 

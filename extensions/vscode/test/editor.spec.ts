@@ -405,15 +405,17 @@ test('find seeds selected text and respects a pending edit conflict', async ({ p
   await page.locator('.ProseMirror h1').selectText();
   await page.keyboard.press(findKey);
   await expect(page.locator('#find-query')).toHaveValue('Working notes');
-  await page.evaluate(() => { window.__host.delay = 200; });
   await page.locator('#find-replacement').fill('My local notes');
-  await page.locator('#replace').click();
-  await page.evaluate(() => window.externalChange('# External notes\n'));
+  // Change the host version after Replace posts the edit, before its async acknowledgment.
+  const replace = page.locator('#replace');
+  await replace.evaluate(button => button.addEventListener('click', () => window.externalChange('# External notes\n'), { once: true }));
+  await replace.click();
   await expect(page.locator('#conflict')).toBeVisible();
   await expect(page.locator('#draft')).toContainText('My local notes');
   await expect(page.locator('#find-panel')).toBeHidden();
   await page.keyboard.press(findKey);
   await expect(page.locator('#find-panel')).toBeHidden();
+  expect(await page.evaluate(() => window.__host.edits)).toEqual([]);
   expect(await page.evaluate(() => window.__host.text)).toBe('# External notes\n');
 });
 

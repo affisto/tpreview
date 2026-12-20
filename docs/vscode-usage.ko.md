@@ -8,7 +8,7 @@ Markdown 파일을 렌더링된 화면에서 직접 편집하는 VS Code 확장�
 
 ## 1. 설치하고 편집기 열기
 
-1. [VSIX 설치 파일](https://github.com/affisto/tpreview/releases/download/extension-v0.1.4/tpreview-markdown-0.1.4.vsix)을 내려받습니다.
+1. [VSIX 설치 파일](https://github.com/affisto/tpreview/releases/download/extension-v0.1.5/tpreview-markdown-0.1.5.vsix)을 내려받습니다.
 2. VS Code의 확장 화면에서 **⋯ → Install from VSIX…**를 선택하고 파일을 설치합니다.
 3. 편집할 `.md` 파일을 엽니다.
 4. Mac은 **⌘ Shift P**, Windows/Linux는 **Ctrl Shift P**로 명령 팔레트를 열고 **MD Visual Editor: Open Visual Markdown Editor**를 실행합니다.
@@ -29,7 +29,7 @@ VS Code 1.96 이상이 필요합니다. 확장을 사용하기 위해 Node.js나
 
 ### 단어 찾기와 바꾸기
 
-현재 저장소에서 빌드한 확장에서 **Find** 또는 **⌘ F / Ctrl F**로 검색창을 엽니다. 본문에서 글자를 먼저 선택하면 검색어에 자동으로 들어갑니다.
+도구 모음의 **Find** 또는 **⌘ F / Ctrl F**로 검색창을 엽니다. 본문에서 글자를 먼저 선택하면 검색어에 자동으로 들어갑니다.
 
 - **Enter**와 **Shift Enter**로 다음·이전 결과로 이동합니다. **Aa**를 켜면 대소문자를 구분합니다.
 - **⌥ ⌘ F / Ctrl H**로 바꾸기를 엽니다. **Replace**는 현재 결과를, **Replace All**은 모든 결과를 한 번에 바꿉니다. 바꿀 내용을 비워 두면 해당 글자가 삭제됩니다.

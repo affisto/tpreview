@@ -16,7 +16,7 @@ fi
 notes=$(mktemp)
 trap 'rm -f "$notes"' 0
 cat > "$notes" <<NOTES
-Visual Markdown editing inside VS Code, with bundled offline Mermaid previews.
+Find and replace text directly in the visual Markdown editor. Press **⌘ F** on macOS or **Ctrl F** on Windows and Linux to find text. Use **⌥ ⌘ F** or **Ctrl H** to replace it.
 
 Display name: **MD Visual Editor**. The existing extension ID is retained so this package updates previous installations. See the [한국어 사용 가이드](https://github.com/$GH_REPO/blob/$RELEASE_TAG/docs/vscode-usage.ko.md) for screenshots and a walkthrough.
 
@@ -36,6 +36,7 @@ Requires VS Code **1.96 or later**. The VSIX is platform-independent; Node.js an
 
 ### Included
 
+- Match highlighting, case-sensitive search, previous and next results, and **Replace All** with a single undo. Search covers the document body and visible code. Expand a Mermaid block with **Edit diagram** to search its source.
 - Visual editing of headings, formatting, lists, tasks and tables.
 - An embedded YAML frontmatter editor with syntax highlighting, line numbers, indentation, diagnostics and document save/undo/redo. TOML metadata remains readable.
 - Clickable browser URLs, relative/absolute document paths and heading anchors.
