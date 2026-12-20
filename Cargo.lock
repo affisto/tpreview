@@ -2894,6 +2894,7 @@ dependencies = [
  "notify",
  "pulldown-cmark 0.13.4",
  "ratatui",
+ "regex",
  "resvg",
  "serde",
  "serde_json",

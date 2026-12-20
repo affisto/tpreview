@@ -1,6 +1,8 @@
 use anyhow::{Context, Result, bail};
 use mmdflux::{OutputFormat, RenderConfig};
+use regex::Regex;
 use serde::{Deserialize, Serialize};
+use std::{fmt::Write, sync::LazyLock};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Rendered {
@@ -115,7 +117,45 @@ fn guarded<T>(f: impl FnOnce() -> Result<T>) -> Result<T> {
         .map_err(|_| anyhow::anyhow!("Mermaid parser could not process this syntax"))?
 }
 
+// Merman accepts aliases in declarations only. Lift aliases from the endpoints
+// of a symbolic relationship, leaving the role, comments and attributes alone.
+fn expand_er_aliases(source: &str) -> String {
+    static RELATION: LazyLock<Regex> = LazyLock::new(|| {
+        let name = r#"(?:[\w*-]+|"[^"]+")"#;
+        let endpoint = |id| format!(r"(?<{id}>{name})\s*(?<{id}_alias>\[\s*{name}\s*\])?");
+        let markers = r"[|o{}]{2}\s*[-.]{2}\s*[|o{}]{2}";
+        Regex::new(&format!(
+            r"^\s*{}\s*(?<edge>{markers})\s*{}\s*(?<role>:.*)$",
+            endpoint("a"),
+            endpoint("b")
+        ))
+        .unwrap()
+    });
+    let mut output = String::new();
+    let mut in_diagram = false;
+    for line in source.lines() {
+        if in_diagram
+            && line.contains('[')
+            && let Some(parts) = RELATION.captures(line)
+            && (parts.name("a_alias").is_some() || parts.name("b_alias").is_some())
+        {
+            for (name, alias) in [("a", "a_alias"), ("b", "b_alias")] {
+                if let Some(alias) = parts.name(alias) {
+                    writeln!(output, "{}{}", &parts[name], alias.as_str()).unwrap();
+                }
+            }
+            parts.expand("$a $edge $b $role\n", &mut output);
+        } else {
+            in_diagram |= line.trim().eq_ignore_ascii_case("erDiagram");
+            writeln!(output, "{line}").unwrap();
+        }
+    }
+    output
+}
+
 fn render_er(source: &str, engine: &merman::Engine) -> Result<Rendered> {
+    let expanded = source.contains('[').then(|| expand_er_aliases(source));
+    let source = expanded.as_deref().unwrap_or(source);
     let parsed = engine
         .parse_diagram_for_render_model_sync(source, merman::ParseOptions::strict())
         .map_err(|e| anyhow::anyhow!("Mermaid ER: {e}"))?
@@ -161,6 +201,10 @@ fn render_er_text(model: &merman::diagrams::er::ErDiagramRenderModel) -> Result<
         Ok(text) => Ok(text),
         Err(merman::ascii::AsciiError::UnsupportedFeature {
             diagram_type: "er",
+            feature: "crossing ER relationship layouts",
+        }) => render_er_relationships(model, &options),
+        Err(merman::ascii::AsciiError::UnsupportedFeature {
+            diagram_type: "er",
             feature: "cyclic ER relationship layouts",
         }) => {
             // The native text router handles acyclic graphs. For cycles, use
@@ -194,4 +238,65 @@ fn render_er_text(model: &merman::diagrams::er::ErDiagramRenderModel) -> Result<
         }
         Err(e) => bail!("Mermaid ER text: {e}"),
     }
+}
+
+fn render_er_relationships(
+    model: &merman::diagrams::er::ErDiagramRenderModel,
+    options: &merman::ascii::AsciiRenderOptions,
+) -> Result<String> {
+    fn cardinality(value: &str) -> Result<&'static str> {
+        match value {
+            "ONLY_ONE" => Ok("1"),
+            "ZERO_OR_ONE" => Ok("0..1"),
+            "ONE_OR_MORE" => Ok("1..*"),
+            "ZERO_OR_MORE" => Ok("0..*"),
+            _ => bail!("Mermaid ER text: unsupported cardinality {value}"),
+        }
+    }
+    let endpoint = |id: &str| -> Result<String> {
+        let entity = model
+            .entities
+            .values()
+            .find(|e| e.id == id)
+            .context("Mermaid ER text: missing relationship endpoint")?;
+        Ok(if entity.alias.is_empty() {
+            entity.label.clone()
+        } else {
+            format!("{} [{}]", entity.label, entity.alias)
+        })
+    };
+    let mut text = String::from("ER · crossing relationships shown separately\n");
+    for rel in &model.relationships {
+        let spec = &rel.rel_spec;
+        let line = if spec.rel_type == "NON_IDENTIFYING" {
+            "╌╌"
+        } else {
+            "──"
+        };
+        // Merman stores the marker at endpoint A as card_b, and vice versa.
+        writeln!(
+            text,
+            "{} ({}) {line} {} {line} ({}) {}",
+            endpoint(&rel.entity_a)?,
+            cardinality(&spec.card_b)?,
+            rel.role_a,
+            cardinality(&spec.card_a)?,
+            endpoint(&rel.entity_b)?
+        )?;
+    }
+    // Keep attributes and disconnected entities without repeating every box.
+    let mut details = model.clone();
+    details.relationships.clear();
+    details.entities.retain(|_, entity| {
+        !entity.attributes.is_empty()
+            || !model
+                .relationships
+                .iter()
+                .any(|rel| entity.id == rel.entity_a || entity.id == rel.entity_b)
+    });
+    text.push_str(
+        &merman::ascii::render_er(&details, options)
+            .map_err(|e| anyhow::anyhow!("Mermaid ER text: {e}"))?,
+    );
+    Ok(text)
 }

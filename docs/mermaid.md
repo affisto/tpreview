@@ -10,9 +10,13 @@
 | Sequence | `participant` / `actor`, `as` aliases, `->>` request and `-->>` reply, Unicode messages, `Note over A,B:`, `autonumber`, `alt` / `else` / `end` |
 | Class | Class declarations, attribute/method compartments, directed relationships and labels |
 | State | Both header versions, named states, transitions with labels, initial/final states |
-| ER | Entities, attributes, PK/FK/UK, quoted attribute comments, entity aliases with CJK labels, cardinalities, solid/dotted relationships, direction, frontmatter title, self/parallel relationships and cycles |
+| ER | Entities, attributes, PK/FK/UK, quoted attribute comments, standalone and inline entity aliases with CJK labels, cardinalities, solid/dotted relationships, direction, frontmatter title, self/parallel relationships and cycles |
 
-These are the tested fixtures, not an exhaustive grammar specification. The engines can accept additional constructs, but they are not added to the verified list until covered by tests. The application does not implement an independent Mermaid regex parser. Unquoted non-ASCII ER attribute identifiers are not supported by the pinned engine; use ASCII identifiers with Unicode entity aliases or quoted attribute comments for Korean/Japanese descriptions. Unsupported tokens produce a visible error. ER cycles are displayed as separate connected relationships in text, with a notice; SVG retains the complete graph. ER text placement can differ from the SVG direction/layout.
+These are the tested fixtures, not an exhaustive grammar specification. The engines can accept additional constructs, but they are not added to the verified list until covered by tests. Unquoted non-ASCII ER attribute identifiers are not supported by the pinned engine; use ASCII identifiers with Unicode entity aliases or quoted attribute comments for Korean/Japanese descriptions. Unsupported tokens produce a visible error.
+
+For a symbolic ER relationship such as `PROJECT["프로젝트"] ||--o{ TASK["태스크"] : "포함"`, tpreview expands inline aliases into entity declarations before passing the diagram to Merman's strict parser. Either endpoint can have an alias. The source file stays unchanged.
+
+If relationship lines cross and the text renderer cannot route them, the preview lists one relationship per line, for example `TEAM (0..1) ── owns ── (0..*) TASK`. Dotted lines indicate non-identifying relationships. Attribute boxes and disconnected entities follow the list. Cycles use separate connected pairs. SVG retains the full graph in both cases.
 
 Unsupported families (including pie/Gantt/mindmap), malformed fences' contents, unknown statements and engine warnings show a reason and source. `click` statements are rejected. Neither callbacks, JavaScript, shell commands nor browser interactions run.
 

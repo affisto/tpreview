@@ -167,6 +167,94 @@ fn er_preserves_unicode_aliases_and_display_widths() {
 }
 
 #[test]
+fn er_inline_aliases_work_on_either_endpoint_in_both_outputs() {
+    let source = r#"---
+title: Work
+---
+erDiagram
+    %% SKIP["ignored"] ||--o{ COMMENT : hidden
+    PROJECT["프로젝트"] ||--o{ TASK["태스크"] : "포함"
+    TASK |o..|{ USER["사용자 이름"] : "review [task]"
+    TEAM["팀"] ||--o{ USER : employs
+    TASK { int id PK "keep [brackets]" }
+"#;
+    let rendered = mermaid::render(source).unwrap();
+    for label in [
+        "프로젝트",
+        "태스크",
+        "포함",
+        "사용자 이름",
+        "팀",
+        "review [task]",
+        "keep [brackets]",
+    ] {
+        assert!(
+            rendered.text.contains(label),
+            "missing {label}: {}",
+            rendered.text
+        );
+        assert!(rendered.svg.contains(label), "missing SVG {label}");
+    }
+    assert!(rendered.text.starts_with("Work\n"));
+    assert!(!rendered.text.contains("ignored"));
+}
+
+#[test]
+fn crossing_er_relationships_show_each_endpoint_and_its_cardinality() {
+    let rendered = mermaid::render(
+        r#"erDiagram
+    TEAM |o--o{ TASK : owns
+    TEAM |o--o{ ACCOUNT : includes
+    PERSON |o--o{ TASK : requests
+    PERSON |o--o{ ACCOUNT : profile
+"#,
+    )
+    .unwrap();
+    for line in [
+        "TEAM (0..1) ── owns ── (0..*) TASK",
+        "TEAM (0..1) ── includes ── (0..*) ACCOUNT",
+        "PERSON (0..1) ── requests ── (0..*) TASK",
+        "PERSON (0..1) ── profile ── (0..*) ACCOUNT",
+    ] {
+        assert_eq!(
+            rendered.text.lines().filter(|s| *s == line).count(),
+            1,
+            "{}",
+            rendered.text
+        );
+    }
+    assert!(rendered.svg.contains("requests"));
+}
+
+#[test]
+fn crossing_er_preserves_aliases_attributes_islands_and_line_styles() {
+    let rendered = mermaid::render(
+        r#"erDiagram
+    TEAM["팀"] ||..|{ TASK : "담당"
+    TEAM |o--o{ ACCOUNT : includes
+    PERSON |o--o{ TASK : requests
+    PERSON |o--o{ ACCOUNT : profile
+    TASK { int task_id PK }
+    ISLAND {}
+"#,
+    )
+    .unwrap();
+    for label in [
+        "팀",
+        "(1) ╌╌ 담당 ╌╌ (1..*) TASK",
+        "task_id",
+        "PK",
+        "ISLAND",
+    ] {
+        assert!(
+            rendered.text.contains(label),
+            "missing {label}: {}",
+            rendered.text
+        );
+    }
+}
+
+#[test]
 fn er_handles_comments_preamble_direction_and_non_identifying_relationships() {
     let rendered = mermaid::render(
         "---\ntitle: Accounts\n---\n%% comment\nerDiagram\n direction LR\n CUSTOMER |o..|{ ORDER : owns\n ISLAND {}",
@@ -187,6 +275,9 @@ fn malformed_er_source_is_not_silently_accepted() {
         "erDiagram\nUSER { string id \"comment\" garbage }",
         "erDiagram\nA ||--o{ B : \"unfinished",
         "erDiagram\nA ??--o{ B : invalid",
+        "erDiagram\nA[\"alias\"] ||--o{ B : \"unfinished",
+        "erDiagram\nA[\"alias\" ||--o{ B : owns",
+        "erDiagram\nA[\"alias\"] ??--o{ B : owns",
         "erDiagram\nA ||--o{ B : owns\nclick A callback",
     ] {
         assert!(
