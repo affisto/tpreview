@@ -11,6 +11,7 @@ import type { ClientMessage, HostMessage } from '../protocol';
 import { DocumentSync } from './sync';
 import { reconcileMarkdown, sameMeaning, unsupportedReason, splitFrontmatter, withFrontmatter, replaceYamlFrontmatter, addYamlFrontmatter } from './markdown';
 import { FrontmatterEditor } from './frontmatter';
+import { FindPanel } from './find';
 import { headingSlug } from '../links';
 import { codeView, imageView, taskView } from './views';
 import './style.css';
@@ -20,6 +21,7 @@ const vscode = acquireVsCodeApi();
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const post = (message: ClientMessage) => vscode.postMessage(message);
 const sync = new DocumentSync(post);
+const find = new FindPanel();
 let editor: Editor | undefined, suppress = false, baseline = '', original = '', baseUri = '', name = '';
 let blocked = false, ready = false, composing = false, waitingAction: 'source' | 'save' | 'undo' | 'redo' | undefined;
 let messages = Promise.resolve();
@@ -37,6 +39,7 @@ function state() {
   if (sync.conflict) { $('conflict-message').textContent = 'The file changed while you were editing. Your draft is kept below. Copy it before using the file version.'; $('draft').textContent = sync.draft; ($('draft') as HTMLTextAreaElement).value = sync.draft; }
   $('toolbar').querySelectorAll<HTMLButtonElement | HTMLSelectElement>('button, select').forEach(button => button.disabled = blocked || sync.conflict || !ready);
   editor?.action(ctx => ctx.get(editorViewCtx).setProps({ editable: () => !blocked && !sync.conflict }));
+  find.sync(ready && !blocked && !sync.conflict ? editor?.action(ctx => ctx.get(editorViewCtx)) : undefined);
   metadataEditor?.setDisabled(!metadataEditable || sync.conflict || !ready);
   ($('add-frontmatter') as HTMLButtonElement).disabled = blocked || sync.conflict || !ready || composing;
   $('metadata-error').textContent = metadataError; $('metadata-error').hidden = !metadataError;
@@ -196,6 +199,7 @@ $('copy').addEventListener('click', () => {
 document.addEventListener('keydown', event => {
   if (!(event.metaKey || event.ctrlKey) || event.isComposing) return;
   const key = event.key.toLowerCase();
+  if (key !== 's' && event.target instanceof HTMLInputElement && $('find-panel').contains(event.target)) return;
   if (key === 's' || key === 'z' || key === 'y') {
     event.preventDefault(); event.stopPropagation();
     hostAction(key === 's' ? 'save' : key === 'y' || event.shiftKey ? 'redo' : 'undo');
@@ -205,9 +209,9 @@ document.addEventListener('keydown', event => {
 $('toolbar').addEventListener('mousedown', event => { if ((event.target as HTMLElement).closest('button')) event.preventDefault(); });
 $('toolbar').addEventListener('click', event => {
   const command = (event.target as HTMLElement).closest('button')?.dataset.command;
-  if (!editor || blocked || sync.conflict) return;
+  if (!command || !editor || blocked || sync.conflict) return;
   const commands = { bold: toggleStrongCommand.key, italic: toggleEmphasisCommand.key, strike: toggleStrikethroughCommand.key, code: toggleInlineCodeCommand.key, list: wrapInBulletListCommand.key, quote: wrapInBlockquoteCommand.key };
-  if (command && command in commands) editor.action(callCommand(commands[command as keyof typeof commands]));
+  if (command in commands) editor.action(callCommand(commands[command as keyof typeof commands]));
   if (command === 'table') editor.action(callCommand(insertTableCommand.key, { row: 3, col: 3 }));
   if (command === 'task') editor.action(insert('- [ ] Task'));
   if (command === 'mermaid') editor.action(insert('```mermaid\nflowchart LR\n    Draft --> Review\n    Review --> Publish\n```\n'));

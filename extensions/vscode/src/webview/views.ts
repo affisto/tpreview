@@ -34,6 +34,7 @@ export const codeView = $view(codeBlockSchema.node, () => (initial, view, getPos
     editing = value;
     pre.hidden = node.attrs.language === 'mermaid' && !editing;
     toggle.textContent = editing ? 'Hide code' : 'Edit diagram';
+    dom.dispatchEvent(new Event('diagram-visibility', { bubbles: true }));
     if (editing) { view.focus(); const pos = getPos(); if (typeof pos === 'number') view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(pos + 1)))); }
   };
   toggle.addEventListener('click', () => setEditing(!editing));

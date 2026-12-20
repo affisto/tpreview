@@ -25,7 +25,19 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
 #filename { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .actions { display: flex; gap: 4px; align-items: center; }
 #source { color: var(--accent); }
-#toolbar { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; padding: 8px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; background: var(--paper); }
+.tools { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--line); }
+#toolbar { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; padding: 8px 20px; }
+#find { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+#find[aria-expanded=true], #find-case[aria-pressed=true] { background: var(--vscode-inputOption-activeBackground, #007fd433); border-color: var(--focus); }
+#find-panel { border-top: 1px solid var(--line); padding: 8px 12px; font-size: 13px; }
+.find-row { display: flex; align-items: center; gap: 4px; max-width: 480px; margin-left: auto; }
+.find-row + .find-row { margin-top: 6px; }
+.find-row input { flex: 1; min-width: 0; height: 30px; padding: 4px 8px; border: 1px solid var(--vscode-input-border, var(--line)); border-radius: 3px; background: var(--vscode-input-background, var(--surface)); color: var(--vscode-input-foreground, var(--ink)); }
+.find-row button { padding: 3px 6px; min-width: 26px; }
+#find-prev, #find-next, #find-close { font-size: 16px; }
+#find-count { font-variant-numeric: tabular-nums; color: var(--muted); text-align: center; min-width: 4em; }
+.ProseMirror .find-match { background-color: var(--vscode-editor-findMatchHighlightBackground, #ea9d384d); }
+.ProseMirror .find-current { background-color: var(--vscode-editor-findMatchBackground, #ea9d3880); outline: 1px solid var(--vscode-editor-findMatchBorder, var(--accent)); }
 .divider { height: 18px; width: 1px; background: var(--line); margin: 0 6px; }
 select { background: var(--paper); }
 main { max-width: 860px; margin: 0 auto; padding: 34px 44px 96px; }

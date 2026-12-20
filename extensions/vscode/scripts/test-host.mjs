@@ -105,6 +105,25 @@ try {
   await expect.poll(() => readFile(file, 'utf8')).toBe(updatedMetadata + beforeYaml.slice(metadata.length));
   await mkdir('../../dist', { recursive: true });
   await page.screenshot({ path: '../../dist/vscode-editor-preview.png' });
+  const beforeFind = await readFile(file, 'utf8');
+  await frame.locator('.ProseMirror p').first().click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f');
+  await expect(frame.locator('#find-query')).toBeFocused();
+  await frame.locator('#find-query').fill('Edit');
+  await expect(frame.locator('#find-count')).toHaveText('1 of 1');
+  await expect(frame.locator('.find-current')).toHaveText('Edit');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Alt+f' : 'Control+h');
+  await expect(frame.locator('#find-replacement')).toBeFocused();
+  await frame.locator('#find-replacement').fill('Read');
+  await frame.locator('#replace-all').click();
+  await page.keyboard.press('Escape');
+  await expect(frame.locator('#find-panel')).toBeHidden();
+  await frame.locator('#save').click();
+  await expect.poll(() => readFile(file, 'utf8')).toBe(beforeFind.replace('Edit this paragraph.', 'Read this paragraph.'));
+  await frame.locator('#undo').click();
+  await expect(frame.locator('.ProseMirror p').first()).toContainText('Edit this paragraph.');
+  await frame.locator('#save').click();
+  await expect.poll(() => readFile(file, 'utf8')).toBe(beforeFind);
   await frame.getByRole('link', { name: 'Next document', exact: true }).click();
   const findEditor = async (title) => {
     let found;
@@ -124,7 +143,7 @@ try {
   await expect(frame.locator('.ProseMirror h1')).toHaveText('Changed externally', { timeout: 15_000 });
   await frame.getByRole('button', { name: '</> Source' }).click();
   await expect(page.locator('.monaco-editor textarea').first()).toBeAttached();
-  console.log('PASS: real VS Code edits YAML frontmatter, saves and undoes/redoes metadata, zooms Mermaid without changing Markdown, and retains navigation and editing behavior.');
+  console.log('PASS: real VS Code finds and replaces text, edits YAML, saves and undoes edits, zooms Mermaid and navigates documents.');
   }
 } catch (error) {
   await mkdir('../../dist', { recursive: true });

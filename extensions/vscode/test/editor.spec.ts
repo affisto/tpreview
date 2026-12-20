@@ -310,3 +310,138 @@ test('a delimiter draft survives an external change without overwriting the file
   await expect(page.locator('#draft')).toContainText('# Body');
   expect(await page.evaluate(() => window.__host.text)).toBe('# External document\n');
 });
+
+const findKey = process.platform === 'darwin' ? 'Meta+f' : 'Control+f';
+const replaceKey = process.platform === 'darwin' ? 'Meta+Alt+f' : 'Control+h';
+
+test('find highlights literal text, wraps in both directions and never edits the file', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.externalChange('# Test.\n\nTestX\n\n' + 'Filler paragraph.\n\n'.repeat(60) + 'test.\n'));
+  await expect(page.locator('.ProseMirror h1')).toHaveText('Test.');
+  await page.keyboard.press(findKey);
+  const query = page.getByRole('textbox', { name: 'Find in body' });
+  await expect(query).toBeFocused();
+  await query.fill('Test.');
+  await expect(page.locator('#find-count')).toHaveText('1 of 2');
+  await expect(page.locator('.find-match')).toHaveCount(2);
+  await expect(page.locator('h1 .find-current')).toBeVisible();
+  await query.press('Shift+Enter');
+  await expect(page.locator('#find-count')).toHaveText('2 of 2');
+  await expect(page.locator('p .find-current')).toBeInViewport();
+  await query.press('Enter');
+  await expect(page.locator('h1 .find-current')).toBeInViewport();
+  await page.getByRole('button', { name: 'Match case' }).click();
+  await expect(page.locator('#find-count')).toHaveText('1 of 1');
+  await query.fill('missing');
+  await expect(page.locator('#find-count')).toHaveText('No results');
+  await expect(page.locator('#replace-all')).toBeDisabled();
+  await query.fill('Test.');
+  await query.press('Escape');
+  await expect(query).toBeHidden();
+  await expect(page.locator('.find-match')).toHaveCount(0);
+  await expect(page.locator('.ProseMirror')).toBeFocused();
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe('Test.');
+  expect(await page.evaluate(() => window.__host.edits)).toEqual([]);
+});
+
+test('replace preserves Korean marks and link targets, replace all is one undoable edit', async ({ page }) => {
+  await open(page);
+  const prefix = '\uFEFF---\r\ntitle: 원본\r\n---\r\n\r\n';
+  const text = prefix + '# 😀 원본\r\n\r\n**원본** [원본](./원본.md)\r\n\r\n* Keep original spelling\r\n';
+  await page.evaluate(text => window.externalChange(text), text);
+  await expect(page.locator('.ProseMirror h1')).toHaveText('😀 원본');
+  await page.keyboard.press(replaceKey);
+  await page.locator('#find-query').fill('원본');
+  await expect(page.locator('#find-count')).toHaveText('1 of 3');
+  const replacement = page.getByRole('textbox', { name: 'Replace with' });
+  await replacement.fill('제목');
+  await replacement.press('Enter');
+  await expect(page.locator('.ProseMirror h1')).toHaveText('😀 제목');
+  await expect(page.locator('#find-count')).toHaveText('1 of 2');
+  await replacement.fill('수정');
+  await page.locator('#replace-all').click();
+  await expect(page.locator('#find-count')).toHaveText('No results');
+  await expect(page.locator('.ProseMirror strong')).toHaveText('수정');
+  await expect(page.locator('.ProseMirror a')).toHaveText('수정');
+  await page.locator('#save').click();
+  const first = text.replace('😀 원본', '😀 제목');
+  const all = first.replace('**원본** [원본]', '**수정** [수정]');
+  await expect.poll(() => page.evaluate(() => window.__host.saved)).toBe(all);
+  expect(await page.evaluate(() => window.__host.edits.length)).toBe(2);
+  await page.locator('#undo').click();
+  await expect.poll(() => page.evaluate(() => window.__host.text)).toBe(first);
+  await expect(page.locator('#find-count')).toHaveText('1 of 2');
+  await page.locator('#redo').click();
+  await expect.poll(() => page.evaluate(() => window.__host.text)).toBe(all);
+});
+
+test('find in a narrow pane tracks visible diagram code, tables and external changes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await open(page);
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
+  const query = page.locator('#find-query');
+  await query.fill('review');
+  await expect(page.locator('#find-count')).toHaveText('1 of 1');
+  await page.getByRole('button', { name: 'Edit diagram' }).click();
+  await expect(page.locator('#find-count')).toHaveText('1 of 3');
+  await page.getByRole('button', { name: 'Hide code' }).click();
+  await expect(page.locator('#find-count')).toHaveText('1 of 1');
+  await query.fill('Ready');
+  await expect(page.locator('td .find-current')).toHaveText('Ready');
+  await page.evaluate(() => window.externalChange('Ready Ready\n'));
+  await expect(page.locator('#find-count')).toHaveText('1 of 2');
+  await page.locator('#replace-all').click();
+  await expect.poll(() => page.evaluate(() => window.__host.text.trim())).toBe('');
+  await expect(page.locator('#replace')).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.evaluate(() => window.externalChange('<div>Ready</div>\n'));
+  await expect(query).toBeHidden();
+  await expect(page.locator('#find')).toBeDisabled();
+});
+
+test('find seeds selected text and respects a pending edit conflict', async ({ page }) => {
+  await open(page);
+  await page.locator('.ProseMirror h1').click();
+  await page.locator('.ProseMirror h1').selectText();
+  await page.keyboard.press(findKey);
+  await expect(page.locator('#find-query')).toHaveValue('Working notes');
+  await page.evaluate(() => { window.__host.delay = 200; });
+  await page.locator('#find-replacement').fill('My local notes');
+  await page.locator('#replace').click();
+  await page.evaluate(() => window.externalChange('# External notes\n'));
+  await expect(page.locator('#conflict')).toBeVisible();
+  await expect(page.locator('#draft')).toContainText('My local notes');
+  await expect(page.locator('#find-panel')).toBeHidden();
+  await page.keyboard.press(findKey);
+  await expect(page.locator('#find-panel')).toBeHidden();
+  expect(await page.evaluate(() => window.__host.text)).toBe('# External notes\n');
+});
+
+test('replace shortcut keeps the chosen match and treats punctuation and replacement text literally', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.externalChange('First: A+B\n\nSecond: A+B\n'));
+  await expect(page.locator('.ProseMirror p').last()).toHaveText('Second: A+B');
+  await page.keyboard.press(findKey);
+  await page.locator('#find-query').fill('A+B');
+  await page.locator('#find-next').click();
+  await page.keyboard.press(replaceKey);
+  await expect(page.locator('#find-count')).toHaveText('2 of 2');
+  await expect(page.locator('#find-replacement')).toBeFocused();
+  await page.locator('#find-replacement').fill('$1');
+  await page.locator('#find-replacement').press('Enter');
+  await expect.poll(() => page.evaluate(() => window.__host.text)).toBe('First: A+B\n\nSecond: $1\n');
+  await expect(page.locator('#find-count')).toHaveText('1 of 1');
+  await page.locator('#find-prev').click();
+  await expect(page.locator('.find-current')).toHaveText('A+B');
+});
+
+test('a phrase spanning bold text is searchable without losing formatting on a no-op replace', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press(findKey);
+  await page.locator('#find-query').fill('visual Markdown');
+  await expect(page.locator('#find-count')).toHaveText('1 of 1');
+  await page.locator('#find-replacement').fill('visual Markdown');
+  await page.locator('#replace-all').click();
+  await expect(page.locator('.ProseMirror strong')).toHaveText('visual');
+  expect(await page.evaluate(() => window.__host.edits)).toEqual([]);
+});

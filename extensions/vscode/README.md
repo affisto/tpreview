@@ -80,6 +80,14 @@ Open a Markdown file and run **MD Visual Editor: Open Visual Markdown Editor** f
 - Edit YAML frontmatter directly above the body in the bundled YAML editor, with syntax highlighting, line numbers, two-space Tab indentation and inline diagnostics. **Save** and **Undo/Redo** work for both metadata and body edits. Comments, delimiters, BOM, line endings and unrelated body text are preserved. **Add YAML frontmatter** creates a metadata block for a document without one.
 - The YAML editor contains the fields only; opening/closing delimiters are managed automatically. Syntax errors are shown while you type and can be saved as text; delimiter lines stay in a recoverable draft until corrected. TOML remains readable, with **Open metadata source** available for editing.
 
+### Find and replace (source builds)
+
+Use **Find** or **⌘ F / Ctrl F**. Select text first to use it as the query. **Enter** and **Shift Enter** move between matches and wrap at either end. Turn on **Aa** to match case. **Esc** returns to the current match in the editor.
+
+**⌥ ⌘ F / Ctrl H** opens the same panel for replacement. Use **Replace** or press Enter in the replacement field to change one match. **Replace All** changes all matches in one undoable edit. Leave the replacement empty to delete matches.
+
+Search matches literal text within a block, including headings, table cells, link labels and visible code. Choose **Edit diagram** to include a Mermaid block. Use **Source** to search metadata, link destinations and Markdown syntax.
+
 ## Source preservation and conflicts
 
 Opening or selecting content never rewrites the file. Unchanged top-level blocks retain their original Markdown spelling. Edited blocks use the editor's Markdown serializer, so editing one list or table can normalize that entire block. CRLF and the existing final-newline convention are preserved. This is not a byte-preserving editor for changed blocks.
@@ -124,6 +132,7 @@ With FFmpeg available, run `npm run build && npm run capture`. This opens an iso
 - `src/webview/markdown.ts`: semantic checks and unchanged-block preservation.
 - `src/webview/views.ts`: Mermaid, task and image node views.
 - `src/webview/diagram-zoom.ts`: per-diagram zoom, fit, keyboard/wheel controls and dragging.
+- `src/webview/find.ts`: search shortcuts, match highlighting and replacement transactions.
 - `src/webview/frontmatter.ts`: bundled CodeMirror YAML editor and diagnostics.
 
 MIT. Bundled dependency license notices are included alongside the distribution assets.
